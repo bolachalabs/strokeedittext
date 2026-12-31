@@ -1,0 +1,150 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        type: choice
+        required: true
+
+        default: patch
+        description: Increment Version
+
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify Release
+    runs-on: ubuntu-24.04
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Branch Validation
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "Releases must be created from the default branch."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Calculate Version
+        id: version
+
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          LATEST=$(git tag --list --sort=-version:refname \
+            | awk '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/ && !found { print; found=1 }')
+
+          if [[ -z "$LATEST" ]]; then
+            NEXT="1.0.0"
+          else
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$LATEST"
+
+            case "$RELEASE_TYPE" in
+              patch)
+                PATCH=$((PATCH + 1))
+                ;;
+              minor)
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                ;;
+              major)
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                ;;
+              *)
+                echo "Invalid release type."
+                exit 1
+                ;;
+            esac
+
+            NEXT="${MAJOR}.${MINOR}.${PATCH}"
+          fi
+
+          echo "version=$NEXT" >> "$GITHUB_OUTPUT"
+          echo "Release version: $NEXT"
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle Setup
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Gradle Validation
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+        run: |
+          ./gradlew :src:check \
+            :src:publishReleasePublicationToMavenLocal
+
+  release:
+    name: Create Release
+    needs: verify
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Tag Validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+
+        run: |
+          EXISTING=$(gh api \
+            "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" \
+            --jq '.[].ref')
+
+          if grep -Fxq "refs/tags/$VERSION" <<< "$EXISTING"; then
+            echo "Tag $VERSION already exists."
+            exit 1
+          fi
+
+      - name: Package Release
+
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+
+        run: |
+          gh release create "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Release $VERSION" \
+            --generate-notes \
+            --fail-on-no-commits \
+            --latest
