@@ -123,7 +123,7 @@ jobs:
       - name: Validate release tag
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.verify.outputs.version }}
+          VERSION: ${{ needs.validate.outputs.version }}
 
         run: |
           EXISTING=$(gh api \
@@ -139,7 +139,7 @@ jobs:
 
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.verify.outputs.version }}
+          VERSION: ${{ needs.validate.outputs.version }}
 
         run: |
           gh release create "$VERSION" \
