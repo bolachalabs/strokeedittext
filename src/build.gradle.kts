@@ -12,7 +12,7 @@ android {
     namespace = "pt.bolachalabs.strokeedittext"
 
     compileSdk {
-        version = release(37)
+        version = release(36)
     }
 
     defaultConfig {
