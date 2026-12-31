@@ -107,6 +107,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
 
         run: |
+          ./gradlew build --refresh-dependencies --info
           ./gradlew :src:check \
             :src:publishReleasePublicationToMavenLocal
 
