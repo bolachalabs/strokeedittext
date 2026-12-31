@@ -237,7 +237,6 @@ public class StrokeEditText extends androidx.appcompat.widget.AppCompatEditText 
     private void markAsInvalid() {
         checkThreadAndInvalidate();
 
-        // Update view.
         requestLayout();
     }
 
