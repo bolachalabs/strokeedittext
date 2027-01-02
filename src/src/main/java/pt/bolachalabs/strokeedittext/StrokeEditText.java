@@ -8,12 +8,15 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Debug;
 import android.os.Looper;
+import android.text.InputType;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 
@@ -35,7 +38,7 @@ public class StrokeEditText extends androidx.appcompat.widget.AppCompatEditText 
 
         this.mDebugEnabled = Debug.isDebuggerConnected();
 
-        initPainter();
+        setUp();
     }
 
     public StrokeEditText(@NonNull Context context, AttributeSet attrs) {
@@ -43,7 +46,7 @@ public class StrokeEditText extends androidx.appcompat.widget.AppCompatEditText 
 
         this.mDebugEnabled = Debug.isDebuggerConnected();
 
-        initPainter();
+        setUp();
         loadAttributes(attrs);
     }
 
@@ -109,10 +112,13 @@ public class StrokeEditText extends androidx.appcompat.widget.AppCompatEditText 
 
     /// /
 
-    private void initPainter() {
+    private void setUp() {
         final int color = getCurrentTextColor();
         final float textSize = getTextSize();
         final Typeface typeface = getTypeface();
+
+        setInputType(InputType.TYPE_CLASS_TEXT);
+        setImeOptions(EditorInfo.IME_ACTION_DONE);
 
         ////
         // Text
